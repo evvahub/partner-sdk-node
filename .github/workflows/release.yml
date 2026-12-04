@@ -1,0 +1,104 @@
+# Release of @evvahub/partner-sdk, on a version tag (vX.Y.Z).
+#
+# build   — the tag is the package version; then .github/release/stages/ts.sh in the official Node image: the SDK's own
+#           tests (typecheck + vitest), `npm pack`, the CycloneDX SBOM of the runtime dependencies, `npm audit` (high or
+#           critical fails). Read-only, no OIDC token.
+# publish — in the `release` environment (deployments only from v*.*.* tags): a GitHub build-provenance attestation
+#           (Sigstore) of the package and its SBOM, npm publication through trusted publishing (OIDC: no registry token
+#           exists anywhere; npm adds its own provenance), and the GitHub release with the package and the SBOM.
+#           Safe to re-run: a version npm already holds with this exact tarball is skipped.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The tag is the package version
+        run: test "v$(jq -r .version package.json)" = "$GITHUB_REF_NAME"
+
+      - name: Test, build, SBOM, audit (node:24-bookworm)
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e VERSION="${GITHUB_REF_NAME#v}" \
+            -v "$PWD:/src:ro" -v "$RUNNER_TEMP/out:/out" -v "$PWD/.github/release:/tools:ro" \
+            node:24-bookworm sh /tools/stages/ts.sh
+          cat "$RUNNER_TEMP/out/reports/stages.tsv"
+          test "$(cut -f1 "$RUNNER_TEMP/out/reports/stages.tsv" | tr '\n' ' ')" = "selftest build sbom audit "
+          if awk -F'\t' '$2 != "0"' "$RUNNER_TEMP/out/reports/stages.tsv" | grep -q .; then echo "::error::a release stage failed"; exit 1; fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            ${{ runner.temp }}/out/dist
+            ${{ runner.temp }}/out/sbom
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write # the GitHub release
+      id-token: write # OIDC: the Sigstore attestation and npm trusted publishing
+      attestations: write # the build-provenance attestation
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/dist/*.tgz
+            release/sbom/*.cdx.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      - name: Publish to npm (trusted publishing, provenance)
+        run: |
+          npm_v=$(npm --version)
+          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)' "$npm_v" ||
+            { echo "::error::npm $npm_v cannot publish through trusted publishing (needs 11.5.1 or later)"; exit 1; }
+          tgz=$(ls release/dist/*.tgz)
+          want="sha512-$(openssl dgst -sha512 -binary "$tgz" | openssl base64 -A)"
+          have=$(npm view "@evvahub/partner-sdk@${GITHUB_REF_NAME#v}" dist.integrity 2> /dev/null || true)
+          if [ "$have" = "$want" ]; then echo "already on npm with this exact tarball"; exit 0; fi
+          if [ -n "$have" ]; then echo "::error::@evvahub/partner-sdk@${GITHUB_REF_NAME#v} is on npm with a different tarball"; exit 1; fi
+          npm publish "$tgz" --provenance --access public
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber release/dist/* release/sbom/*
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
+              --notes "See CHANGELOG.md. How to verify the package, its npm provenance and the build attestations: SECURITY.md." \
+              release/dist/* release/sbom/*
+          fi

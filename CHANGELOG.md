@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
+Signed builds. No API or behaviour change.
+
+### Added
+
+- Releases are built, tested and published by the release workflow of this repository on GitHub Actions, from the
+  version tag, without a long-lived registry token: the npm package carries npm provenance (trusted publishing), and the
+  GitHub release holds the package tarball and its CycloneDX SBOM, each with a GitHub build-provenance attestation.
+  SECURITY.md shows how to verify them.
+
 ## [0.1.0] - 2026-12-04
 
 The first public version of the SDK. It targets the EVVA Partner API `v1`.
@@ -93,5 +104,6 @@ The first public version of the SDK. It targets the EVVA Partner API `v1`.
 - On Node.js 22, a refused WebSocket upgrade (reported with `error` and no `close`) no longer stops the realtime client
   from reconnecting.
 
-[Unreleased]: https://github.com/evvahub/partner-sdk-node/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/evvahub/partner-sdk-node/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/evvahub/partner-sdk-node/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/evvahub/partner-sdk-node/releases/tag/v0.1.0

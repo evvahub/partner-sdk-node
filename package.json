@@ -1,6 +1,6 @@
 {
   "name": "@evvahub/partner-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Server-side TypeScript SDK for the EVVA Partner API: OAuth2 client credentials (secret or private_key_jwt), typed operations, durable event feed with pluggable checkpoints, realtime WebSocket client and Standard Webhooks verification.",
   "license": "Apache-2.0",
   "homepage": "https://developers.evvahub.com/sdks/typescript",

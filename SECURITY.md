@@ -38,8 +38,33 @@ supported by the SDK.
 
 ## Verifying a release
 
-Each release is a version tag (`vX.Y.Z`) of this repository — see its
-[tags](https://github.com/evvahub/partner-sdk-node/tags) — and the npm package `@evvahub/partner-sdk` built from that
-tag's tree. npm signs every package version it serves: run `npm audit signatures` in your project to verify the
-registry signatures of what you installed, and keep your `package-lock.json`, which pins the integrity hash of each
-package.
+From 0.1.1 on, every release is built, tested and published by the release workflow of this repository
+([`.github/workflows/release.yml`](.github/workflows/release.yml)) on GitHub-hosted runners, from the version tag
+`vX.Y.Z`, without a long-lived registry token. Each
+[GitHub release](https://github.com/evvahub/partner-sdk-node/releases) holds the release files and
+their CycloneDX SBOM, each with a build-provenance attestation signed through Sigstore.
+
+**npm provenance.** `@evvahub/partner-sdk` is published through npm trusted publishing, and npm records a provenance
+attestation that ties each version to this repository, its tag and the workflow run (shown on the package's npm page).
+In your project,
+
+```sh
+npm audit signatures
+```
+
+verifies the registry signature, and the provenance attestation, of every installed package that has them. Keep your
+`package-lock.json`: it pins the integrity hash of each package.
+
+**Build attestations.** With the [GitHub CLI](https://cli.github.com), `npm pack` downloads the tarball the registry
+serves and `gh attestation verify` checks that this workflow built it from a tag of this repository:
+
+```sh
+npm pack @evvahub/partner-sdk@X.Y.Z
+gh attestation verify evvahub-partner-sdk-X.Y.Z.tgz --repo evvahub/partner-sdk-node \
+  --signer-workflow evvahub/partner-sdk-node/.github/workflows/release.yml
+```
+
+The SBOM on the release (`evvahub-partner-sdk-X.Y.Z.cdx.json`, CycloneDX 1.6) lists the runtime dependencies.
+
+0.1.0 was published before this workflow existed: it has no provenance, SBOM or attestation; its tag `v0.1.0` and the
+registry signature identify it.
