@@ -1,8 +1,21 @@
 import type { CallOptions, RequestBody, ResponseBody } from '../operations.js';
 import { Resource, callOptions } from './base.js';
 
-/** The optional body of every simulation: `conversationId`, plus `text` (message) or `messageId` (PPV unlock). */
+/**
+ * The optional body of every simulation: `conversationId`, plus `text` (message), `messageId` (PPV unlock) or `signal` /
+ * `contentId` (interest — see `SandboxInterestInput`).
+ */
 export type SandboxSimulateInput = NonNullable<RequestBody<'simulateSandboxMessage'>>;
+
+/**
+ * The body of `simulateInterest`: the `signal` to simulate (`BUYER_INTEREST_SIGNALS`, `creator_saved` included);
+ * `contentId` — one of the creator's posts, required for `content_liked` and `content_saved`, optional for `commented`
+ * and `comment_liked` (without it they concern the creator's profile); `conversationId` — an existing synthetic fan
+ * (without it a NEW synthetic fan acts).
+ */
+export type SandboxInterestInput = Pick<RequestBody<'simulateSandboxInterest'>, 'contentId' | 'conversationId'> & {
+  readonly signal: NonNullable<RequestBody<'simulateSandboxInterest'>['signal']>;
+};
 
 /** What a simulation journalled: `{sandbox: true, kind, sourceEvents, events, conversationId, messageId}`. */
 export type SandboxSimulation = ResponseBody<'simulateSandboxMessage'>;
@@ -41,5 +54,16 @@ export class SandboxResource extends Resource {
   /** `simulateSandboxOrder` — a synthetic fan places and pays a custom-request order; no money moves. */
   simulateOrder(creatorId: string, body: SandboxSimulateInput = {}, options?: CallOptions): Promise<ResponseBody<'simulateSandboxOrder'>> {
     return this.invoke('simulateSandboxOrder', { path: { creatorId }, body }, callOptions(options));
+  }
+
+  /**
+   * `simulateSandboxInterest` (`read:buyer_interest`) — a synthetic fan shows interest: a profile view, a follow or
+   * unfollow, a like, a save or a comment. It records the same `buyer.interest` event the real act records (`commented`
+   * also records `comment.created`), with `data.sandbox: true`, and counts it in the buyer-interest summary; no follow,
+   * like, save or comment is actually written. A `contentId` that is not one of the sandbox creator's posts answers 404
+   * `CONTENT_NOT_FOUND`.
+   */
+  simulateInterest(creatorId: string, body: SandboxInterestInput, options?: CallOptions): Promise<ResponseBody<'simulateSandboxInterest'>> {
+    return this.invoke('simulateSandboxInterest', { path: { creatorId }, body }, callOptions(options));
   }
 }

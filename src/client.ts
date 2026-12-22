@@ -16,6 +16,7 @@ import { MediaResource } from './resources/media.js';
 import { AiResource } from './resources/ai.js';
 import { AnalyticsResource, LinksResource } from './resources/analytics.js';
 import { invokeOperation } from './resources/base.js';
+import { BuyerInterestResource } from './resources/buyerInterest.js';
 import { FansResource, TemplatesResource } from './resources/chat.js';
 import { MarketplaceResource } from './resources/marketplace.js';
 import { OrdersResource } from './resources/orders.js';
@@ -79,6 +80,8 @@ export class EvvaPartnerClient {
   readonly templates: TemplatesResource;
   /** Fan counts and account-level blocks. */
   readonly fans: FansResource;
+  /** Buyers who showed interest in the creator, and a first conversation with one (`read:buyer_interest`). */
+  readonly buyerInterest: BuyerInterestResource;
   /** The storefront. */
   readonly storefront: StorefrontResource;
   /** The subscription plan. */
@@ -138,6 +141,7 @@ export class EvvaPartnerClient {
     this.events = new EventsResource(this.http, options.logger);
     this.templates = new TemplatesResource(this.http);
     this.fans = new FansResource(this.http);
+    this.buyerInterest = new BuyerInterestResource(this.http);
     this.storefront = new StorefrontResource(this.http);
     this.subscriptionPlan = new SubscriptionPlanResource(this.http);
     this.analytics = new AnalyticsResource(this.http);
@@ -160,7 +164,7 @@ export class EvvaPartnerClient {
   }
 
   /**
-   * Walk EVERY page of any paged list operation by its OpenAPI operationId — the 25 cursor- and offset-paged lists of
+   * Walk EVERY page of any paged list operation by its OpenAPI operationId — the 26 cursor- and offset-paged lists of
    * the spec (`PAGING`, generated from openapi.yaml): the cursor (`cursor` / `before` / `after` → `nextCursor` /
    * `newer`) or the `skip` / `take` offset advances by itself. Iterating yields the items; `.pages()` yields the pages;
    * `.toArray(limit)` collects. The query is sent on every page (its cursor / `skip` is where the walk starts):

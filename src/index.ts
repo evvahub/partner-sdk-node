@@ -12,6 +12,8 @@ export * as contract from './contract.js';
 export {
   APPLICATION_SCOPES,
   AUTHORSHIP,
+  BUYER_CONTACT_REFUSALS,
+  BUYER_INTEREST_SIGNALS,
   DEFAULT_AUTHORSHIP,
   ERROR_CODES,
   EVENT_TYPES,
@@ -27,6 +29,8 @@ export {
   type ApplicationScopeName,
   type ApprovalScope,
   type Authorship,
+  type BuyerContactRefusal,
+  type BuyerInterestSignal,
   type ContractManifest,
   type ContractStatus,
   type IdempotencyPolicy,
@@ -98,6 +102,7 @@ export {
   ValidationError,
   WebhookVerificationError,
   WebhooksMovedError,
+  buyerContactRefusalOf,
   type WebhookVerificationFailure,
 } from './errors.js';
 
@@ -139,6 +144,16 @@ export {
   type UploadSource,
 } from './resources/media.js';
 export { FansResource, ProviderAssetsResource, TemplatesResource } from './resources/chat.js';
+export {
+  BuyerInterestResource,
+  type BuyerConversationOpened,
+  type BuyerInterestDay,
+  type BuyerInterestDetail,
+  type BuyerInterestPage,
+  type BuyerInterestSummary,
+  type GetBuyerInterestQuery,
+  type ListBuyerInterestQuery,
+} from './resources/buyerInterest.js';
 export { AnalyticsResource, LinksResource } from './resources/analytics.js';
 export {
   MarketplaceDealsResource,
@@ -149,7 +164,7 @@ export {
   MarketplaceResource,
 } from './resources/marketplace.js';
 export { OrdersResource } from './resources/orders.js';
-export { SandboxResource } from './resources/sandbox.js';
+export { SandboxResource, type SandboxInterestInput, type SandboxSimulateInput, type SandboxSimulation } from './resources/sandbox.js';
 export {
   AI_TERMINAL_STATES,
   AiAutomationsResource,

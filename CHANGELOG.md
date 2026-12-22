@@ -7,6 +7,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+Buyer interest and first contact. Additive: no existing method or type was removed or changed incompatibly. It targets
+the EVVA Partner API `v1` as of OpenAPI 1.5.0 and AsyncAPI 1.6.0.
+
+### Added
+
+- **Buyer interest.** `evva.buyerInterest` (`BuyerInterestResource`, scope `read:buyer_interest`, which the creator must
+  grant explicitly): `list(creatorId, {since, signal, cursor, limit})` — one summary per buyer who showed interest in the
+  creator within the window (at most 30 days back, 7 by default), newest first, with a count and last time per signal,
+  whether the buyer follows, subscribes or already has a conversation, and `contact` (whether a first conversation
+  would be accepted, and if not why); `iterate(creatorId, query)` — every page (a page can be empty while `nextCursor`
+  is not `null`); `get(creatorId, buyerRef, {since})` — one buyer's summary and a count per UTC day and signal;
+  `openConversation(creatorId, buyerRef)` — open the creator's first conversation with a recently interested buyer
+  (`{conversationId, opened, coldContact}`; an existing conversation is returned with `opened: false`). Also reachable
+  as `evva.call('listBuyerInterest' | 'getBuyerInterest' | 'openBuyerConversation', …)` and
+  `evva.iterate('listBuyerInterest', …)`.
+- **The `buyer.interest` event**, typed in `EventDataMap`: `{signal, contentId, buyerRef, sandbox?}`. `signal` is one
+  of `BUYER_INTEREST_SIGNALS` (`profile_viewed`, `followed`, `unfollowed`, `content_liked`, `comment_liked`,
+  `content_saved`, `creator_saved` — reserved — and `commented`); a signal added later is passed through, not refused.
+  Its `occurredAt` and `publishedAt` are rounded down to the start of the UTC hour.
+- **Typed refusals of a first contact.** 409 `BUYER_NOT_CONTACTABLE` is a `ConflictError`; `buyerContactRefusalOf(error)`
+  returns its reason (`BUYER_CONTACT_REFUSALS`: `NO_RECENT_INTEREST`, `ACTIVITY_SHARING_OFF`, `BLOCKED`, `MUTED`,
+  `PROMOTIONAL_OPT_OUT`), or `null`. 429 `COLD_CONTACT_LIMIT_REACHED` is a `RateLimitedError` with that `code` and
+  `retryAfterMs`. The open takes no `Idempotency-Key`, so it is attempted once.
+- `evva.sandbox.simulateInterest(creatorId, {signal, contentId?, conversationId?})` — a synthetic fan shows interest;
+  it records the same `buyer.interest` event with `data.sandbox: true`.
+- `ERROR_CODES.buyerNotContactable`, `ERROR_CODES.coldContactLimitReached`, `ERROR_CODES.contentNotFound`; the scope
+  `read:buyer_interest` in `APPLICATION_SCOPES`; the types `BuyerInterestSummary`, `BuyerInterestPage`,
+  `BuyerInterestDay`, `BuyerInterestDetail`, `BuyerConversationOpened`, `BuyerInterestSignal`, `BuyerContactRefusal`,
+  `SandboxInterestInput` (and the existing `SandboxSimulateInput`, `SandboxSimulation`, now exported from the package
+  root); the four operations in `contract-manifest.json`.
+
+### Changed
+
+- `data.buyerRef` of `subscriber.started`, `subscriber.renewed`, `subscriber.ended` and of a fan's `comment.created` /
+  `comment.deleted` now names the buyer even when the buyer has no conversation with the creator (the API sends it;
+  the types already allowed it). Webhook deliveries of comment events keep `contentId`.
+- The generated types follow the API: `SandboxSimulation.kind` can be `interest`, `SandboxSimulateInput` accepts
+  `signal` and `contentId` (interest only), `IntegrationEventType` and `ApplicationScope` gained `buyer.interest` and
+  `read:buyer_interest`. A `switch` over one of them that must be exhaustive needs the new case.
+
 ## [0.1.1] - 2026-12-04
 
 Signed builds. No API or behaviour change.
@@ -104,6 +146,7 @@ The first public version of the SDK. It targets the EVVA Partner API `v1`.
 - On Node.js 22, a refused WebSocket upgrade (reported with `error` and no `close`) no longer stops the realtime client
   from reconnecting.
 
-[Unreleased]: https://github.com/evvahub/partner-sdk-node/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/evvahub/partner-sdk-node/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/evvahub/partner-sdk-node/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/evvahub/partner-sdk-node/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/evvahub/partner-sdk-node/releases/tag/v0.1.0

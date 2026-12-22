@@ -292,6 +292,11 @@ const CALLS: Record<string, (evva: EvvaPartnerClient) => Promise<unknown>> = {
   simulateSandboxTip: (e) => e.sandbox.simulateTip(C),
   simulateSandboxSubscription: (e) => e.sandbox.simulateSubscription(C),
   simulateSandboxOrder: (e) => e.sandbox.simulateOrder(C),
+  simulateSandboxInterest: (e) => e.sandbox.simulateInterest(C, { signal: 'content_liked', contentId: 'contentId' }),
+  // buyer interest and first contact (the `buyerRef` path segment carries the application's buyerRef)
+  listBuyerInterest: (e) => e.buyerInterest.list(C),
+  getBuyerInterest: (e) => e.buyerInterest.get(C, 'buyerRef'),
+  openBuyerConversation: (e) => e.buyerInterest.openConversation(C, 'buyerRef'),
   // events
   listEvents: (e) => e.events.list(),
   getEventCheckpoint: (e) => e.events.getCheckpoint('workers'),

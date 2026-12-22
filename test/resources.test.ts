@@ -175,7 +175,7 @@ describe('pagination', () => {
       sendJson(res, 404, { code: 'NOT_FOUND', error: 'no' });
     });
     const client = evva(server.url);
-    expect(Object.keys(PAGING)).toHaveLength(25);
+    expect(Object.keys(PAGING)).toHaveLength(26);
     expect(pagingOf('listMediaAssets')).toEqual({ style: 'offset', skip: 'skip', take: 'take', items: 'items', total: 'total' });
     expect(pagingOf('getApplicationMe')).toBeNull();
     const fans = (await client.iterate('listFans', { path: { creatorId: IDS.creator }, query: { take: 1 } }).toArray()).map((f) => f.buyerRef);

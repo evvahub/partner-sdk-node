@@ -1,4 +1,4 @@
-import { ERROR_CODES, RATE_LIMIT_LEVELS, type RateLimitLevel } from './contract.js';
+import { BUYER_CONTACT_REFUSALS, ERROR_CODES, RATE_LIMIT_LEVELS, type BuyerContactRefusal, type RateLimitLevel } from './contract.js';
 import { redactString } from './redact.js';
 
 /**
@@ -245,4 +245,21 @@ export function apiErrorFromResponse(init: ApiErrorInit): EvvaApiError {
   if (status === 429) return new RateLimitedError(init);
   if (status >= 500) return new ServerError(init);
   return new EvvaApiError(init);
+}
+
+/**
+ * Why a first contact was refused: the `reason` of a 409 `BUYER_NOT_CONTACTABLE` from `buyerInterest.openConversation`
+ * (a `ConflictError`) — `NO_RECENT_INTEREST` (no interest within the first-contact window), `ACTIVITY_SHARING_OFF`,
+ * `BLOCKED` (either direction), `MUTED` or `PROMOTIONAL_OPT_OUT` (`BUYER_CONTACT_REFUSALS`). `null` for any other error,
+ * and for a reason this SDK version does not know (the raw value stays in `error.details`). Nothing was opened; the SDK
+ * never retries it. The buyer-interest summary's `contact` gives the same answer beforehand.
+ *
+ * A daily first-contact limit answers 429 `COLD_CONTACT_LIMIT_REACHED` instead: a `RateLimitedError` with that `code`
+ * and `retryAfterMs` (`Retry-After`), never retried by the SDK either.
+ */
+export function buyerContactRefusalOf(error: unknown): BuyerContactRefusal | null {
+  if (!(error instanceof ConflictError) || error.code !== ERROR_CODES.buyerNotContactable) return null;
+  const details = typeof error.details === 'object' && error.details !== null ? (error.details as Record<string, unknown>) : {};
+  const reason = details['reason'];
+  return typeof reason === 'string' && (BUYER_CONTACT_REFUSALS as readonly string[]).includes(reason) ? (reason as BuyerContactRefusal) : null;
 }

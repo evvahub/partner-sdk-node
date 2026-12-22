@@ -106,7 +106,7 @@ await stream.start();
 | Tokens | OAuth 2.0 `client_credentials`; cached; renewed before expiry; concurrent callers share one request; one re-auth on `401`; never parsed, never logged |
 | Client auth | `client_secret_basic` (default), `client_secret_post`, `private_key_jwt` (RS256 / ES256, signed with `node:crypto`) |
 | Transport | `User-Agent: evva-partner-sdk-ts/<version>`, `X-Request-Id` per call, timeouts, no redirects |
-| Errors | `{code, error, details?, requestId}` → `ValidationError`, `AuthError`, `PermissionError`, `NotFoundError`, `ConflictError`, `IdempotencyConflictError`, `CursorExpiredError`, `RateLimitedError` (`retryAfterMs`, `level`), `ServerError`, `NetworkError`; `202 APPROVAL_REQUIRED` → `ApprovalRequiredError` |
+| Errors | `{code, error, details?, requestId}` → `ValidationError`, `AuthError`, `PermissionError`, `NotFoundError`, `ConflictError`, `IdempotencyConflictError`, `CursorExpiredError`, `RateLimitedError` (`retryAfterMs`, `level`), `ServerError`, `NetworkError`; `202 APPROVAL_REQUIRED` → `ApprovalRequiredError`; `buyerContactRefusalOf(error)` reads a refused first contact |
 | Retries | Only when a repeat cannot duplicate an effect: GET/HEAD, and mutations whose route takes an `Idempotency-Key` (generated per logical call unless you pass one). A route without one is attempted once. `Retry-After` honoured; otherwise exponential backoff with full jitter |
 | Types | every request body, query, path parameter and answer of every operation (`Schemas`, `RequestBody<'id'>`, `ResponseBody<'id'>`); `evva.call('<operationId>', …)` reaches any operation |
 | Media | `media.upload()` — create session → stream the bytes to the signed URL (never with the API token) → finalize; large files go up in parts automatically |
@@ -126,6 +126,7 @@ of them generically with the same retries, errors and approvals:
 | `messages`, `paidMessages`, `bulk`, `templates` | history (back / forward / window / search), send text/media/reply/view-once, status, edit, retract, react, report; PPV quote + send; bulk ≤ 100; saved replies |
 | `leases` | conversation lease, renewal, sends and edits under the lease, handoff |
 | `subscribers`, `fans` | active subscribers, fan lists and their members; the fan directory, top fans, presence, nicknames, mutes, private notes, account-level block, open a thread with a fan |
+| `buyerInterest` | buyers who showed interest in the creator (profile views, follows, likes, saves, comments) — list, iterate, one buyer's days; open a first conversation with an interested buyer |
 | `massMessages`, `automations` | mass messages (draft, update, queue, cancel, opens, insights); message automations, ice-breaker |
 | `media` (+ `albums`, `tags`, `providerAssets`) | library, upload (one part or multipart), asset lifecycle, statuses, usage, asking price, maturity, tags, albums, byte grants + download, GIF/sticker providers |
 | `content`, `profile`, `storefront`, `subscriptionPlan` | posts, attachments, schedule, comments; profile; storefront and its link; plan versions |
@@ -134,7 +135,7 @@ of them generically with the same retries, errors and approvals:
 | `orders` | seller orders, refund requests, claims and responses, delivery, acknowledgement, order chat and its counterparts |
 | `ai` (`studio`, `workflows`, `copilot`, `fanReplies`, `automations`) | studio images, workflows and runs, copilot turns and proposals, voice, fan-reply suggestions and sends, AI automations and runs, identity |
 | `events` | durable feed, consumer-group checkpoints |
-| `sandbox` | a synthetic fan's message, PPV unlock, tip, subscription or order — SANDBOX applications and sandbox creators only, no money moves |
+| `sandbox` | a synthetic fan's message, PPV unlock, tip, subscription, order or interest — SANDBOX applications and sandbox creators only, no money moves |
 
 **Fans are named by your `buyerRef`.** Every operation that names a fan — subscriber rows, the fan directory, notes,
 nicknames, mutes, presence, list membership, order counterparts — uses the application's own pairwise `buyerRef`
@@ -143,6 +144,46 @@ reference, or a reference that does not resolve for yours, answers 404. Spend fi
 
 **Conditional operations** (`Operation.conditional` — prices and other financial commitments, `money:*`, `delete:*`,
 blocks, reports, fulfilment, paid AI) may answer `202 APPROVAL_REQUIRED`: see Approvals under [Sending](#sending).
+
+## Buyer interest and first contact
+
+With `read:buyer_interest` (never part of a default consent — the creator grants it explicitly) your application sees
+which buyers showed interest in a creator: a signed-in buyer opening the profile (`profile_viewed`), following or
+unfollowing, liking a post or a comment under it (`content_liked`, `comment_liked`), saving a post (`content_saved`) or
+commenting (`commented`) — `BUYER_INTEREST_SIGNALS`. Each act arrives as a `buyer.interest` event, and the summaries can
+be read at any time. A buyer is named only by your `buyerRef`; a buyer who turned off sharing their activity with
+creators is never listed.
+
+```ts
+// The last 7 days (or `since`: an instant or YYYY-MM-DD, at most 30 days back), newest interest first.
+for await (const buyer of evva.buyerInterest.iterate(creatorId, { since: '2026-12-15', signal: 'content_liked' })) {
+  if (buyer.conversationId === null && buyer.contact.eligible) candidates.push(buyer.buyerRef);
+}
+const { interest, days } = await evva.buyerInterest.get(creatorId, buyerRef); // a count per UTC day and signal
+
+try {
+  const { conversationId } = await evva.buyerInterest.openConversation(creatorId, buyerRef);
+  await evva.messages.sendText(creatorId, conversationId, 'Thanks for the follow!');   // every send rule applies
+} catch (error) {
+  const refusal = buyerContactRefusalOf(error);                                    // 409: e.g. PROMOTIONAL_OPT_OUT
+  if (refusal !== null) skip(buyerRef, refusal);
+  else if (error instanceof RateLimitedError && error.code === ERROR_CODES.coldContactLimitReached) later(error.retryAfterMs);
+  else throw error;
+}
+```
+
+- `contact` on every summary tells you beforehand whether a first conversation would be accepted, and if not why
+  (`BUYER_CONTACT_REFUSALS`: `NO_RECENT_INTEREST`, `ACTIVITY_SHARING_OFF`, `BLOCKED`, `MUTED`, `PROMOTIONAL_OPT_OUT`).
+  `openConversation` refuses the same way with 409 `BUYER_NOT_CONTACTABLE` (a `ConflictError`;
+  `buyerContactRefusalOf(error)` gives the reason). It is accepted within the first-contact window (14 days by
+  default), sends nothing, and returns an existing conversation (`opened: false`) without using a limit.
+- New conversations count against two daily limits (per creator across every agency, per agency across its
+  applications), refilled gradually: 429 `COLD_CONTACT_LIMIT_REACHED` (a `RateLimitedError` with `retryAfterMs`). The
+  route takes no `Idempotency-Key` (repeating it returns the same conversation), so the SDK attempts it once.
+- Every instant is rounded down to the start of its UTC hour (the event's `occurredAt` / `publishedAt` too). At most 20
+  `buyer.interest` events per buyer, creator and day reach you; the summaries count every occurrence.
+- In the sandbox, `evva.sandbox.simulateInterest(creatorId, { signal: 'content_liked', contentId })` records the same
+  event with `data.sandbox: true` (`creator_saved`, reserved in production, can be simulated too).
 
 ## Authentication
 
@@ -266,7 +307,8 @@ applicationId, agencyId, creatorId, conversationId, correlationId, cursor, data}
 
 `data` is minimal — read bodies over REST. Every creator event's
 `data.buyerRef` is your application's pairwise buyer pseudonym, the same value as the REST `buyerRef` /
-`senderBuyerRef`. A message's status keeps the REST words everywhere: `receipt` `sent | delivered | read` and
+`senderBuyerRef`. `subscriber.*`, `buyer.interest` and a fan's `comment.*` name the buyer even without a conversation;
+other events name a buyer only through the creator's conversation with them (`null` otherwise). A message's status keeps the REST words everywhere: `receipt` `sent | delivered | read` and
 `paid.purchased` (`messageStatusWord()` folds them into one).
 
 | You want | Use |
@@ -400,7 +442,8 @@ every official EVVA Partner SDK ships an identical manifest. Token endpoint refu
 `OAUTH_TOKEN_ERRORS` (`invalid_client`, `invalid_scope`, … ; `temporarily_unavailable` is a 503 to retry later).
 
 Scopes: `APPLICATION_SCOPES` lists the vocabulary. `read:revenue` (money figures) is separate from `read:analytics`;
-every `money:*`, `delete:*` and `write:orders:fulfilment` is off by default and needs the creator's explicit grant.
+every `money:*`, `delete:*`, `write:orders:fulfilment` and `read:buyer_interest` is off by default and needs the
+creator's explicit grant.
 Creators are keyed by `creatorId` — the handle is display-only and read-only for applications.
 
 ## Examples

@@ -12,6 +12,7 @@ export type PagingInfo =
 
 export const PAGING = {
   getFanList: { style: 'cursor', param: 'cursor', next: 'nextCursor', items: 'items', hasMore: null },
+  listBuyerInterest: { style: 'cursor', param: 'cursor', next: 'nextCursor', items: 'items', hasMore: null },
   listContent: { style: 'offset', skip: 'skip', take: 'take', items: 'items', total: 'total' },
   listContentComments: { style: 'cursor', param: 'cursor', next: 'nextCursor', items: 'items', hasMore: null },
   listConversationLinks: { style: 'cursor', param: 'before', next: 'nextCursor', items: 'items', hasMore: 'hasMore' },

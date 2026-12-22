@@ -2,7 +2,7 @@
 /**
  * SDK smoke test against a running API — meant for a CLEAN project with only `@evvahub/partner-sdk` installed:
  *
- *   mkdir smoke && cd smoke && npm init -y && npm install /path/to/evvahub-partner-sdk-0.1.0.tgz
+ *   mkdir smoke && cd smoke && npm init -y && npm install /path/to/evvahub-partner-sdk-0.2.0.tgz
  *   cp /path/to/scripts/smoke.mjs . && EVVA_BASE_URL=… EVVA_CLIENT_ID=… EVVA_CLIENT_SECRET=… node smoke.mjs
  *
  * Read-only by default: token → app.me → capabilities → accounts → events → realtime connect/subscribe.

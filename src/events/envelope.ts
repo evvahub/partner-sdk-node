@@ -1,4 +1,4 @@
-import { EVENT_FIELDS, EVENT_TYPES, type PartnerEventType } from '../contract.js';
+import { EVENT_FIELDS, EVENT_TYPES, type BuyerInterestSignal, type PartnerEventType } from '../contract.js';
 import { EvvaError } from '../errors.js';
 
 /**
@@ -196,13 +196,30 @@ export interface EventDataMap {
     /** Hours from `failingSince` at which the endpoint is disabled; `null` once it is, and for RECOVERED. */
     readonly disablesAfterHours: number | null;
   };
+  // A buyer showed interest in the creator (`read:buyer_interest`). A profile view is reported at most once per buyer,
+  // creator and UTC day; at most 20 per buyer, creator and UTC day reach an application (the summary of
+  // `buyerInterest.list` still counts the rest). The envelope's `conversationId` is null, and its `occurredAt` and
+  // `publishedAt` are rounded down to the start of the UTC hour.
+  'buyer.interest': {
+    /** What the buyer did (`BUYER_INTEREST_SIGNALS`). New signals can be added within v1: ignore one you do not know. */
+    readonly signal: BuyerInterestSignal | (string & {});
+    /** The creator's post a like, save or comment (or a like on a comment under it) concerns; otherwise null. */
+    readonly contentId: string | null;
+    /** The application's own pairwise buyer pseudonym — present even when the buyer has no conversation with the creator. */
+    readonly buyerRef: string | null;
+    /** Present (true) only on an event about a synthetic sandbox creator. */
+    readonly sandbox?: true;
+  };
 }
 
 /**
  * On every creator event `data.buyerRef` is the READING application's pairwise buyer pseudonym (stable per
  * (application, creator), different for every other application and creator), computed when the event is served — the
- * same value the REST responses carry (`BuyerContext.buyerRef`, `DirectMessage.senderBuyerRef`); `null` when the event
- * names no conversation. Access events carry none.
+ * same value the REST responses carry (`BuyerContext.buyerRef`, `DirectMessage.senderBuyerRef`, a buyer-interest
+ * summary's `buyerRef`). `subscriber.*`, `buyer.interest`, and `comment.created` / `comment.deleted` of a comment a fan
+ * wrote name their buyer even when the buyer has no conversation with the creator (a comment the creator wrote has
+ * `null`); every other event names its buyer only through the creator's conversation with them, so `null` there means
+ * "this event does not name the buyer", never "another buyer". Access events carry none.
  */
 export interface CommonEventData {
   readonly buyerRef?: string | null;

@@ -201,6 +201,18 @@ export const ERROR_CODES = {
   /** `403` — an application may hand a conversation to a person only. */
   handoffNotPermitted: 'HANDOFF_NOT_PERMITTED',
   /**
+   * `409` from `openBuyerConversation` (a `ConflictError`) — the buyer may not be contacted first; `details.reason` is
+   * one of `BUYER_CONTACT_REFUSALS` (`buyerContactRefusalOf(error)`). Nothing was opened. Never retried.
+   */
+  buyerNotContactable: 'BUYER_NOT_CONTACTABLE',
+  /**
+   * `429` from `openBuyerConversation` (a `RateLimitedError`) — a daily first-contact limit (per creator, or per agency)
+   * is reached; nothing was opened. Never retried by the SDK: try again after `retryAfterMs`.
+   */
+  coldContactLimitReached: 'COLD_CONTACT_LIMIT_REACHED',
+  /** `404` from `simulateSandboxInterest` — `contentId` is not one of the sandbox creator's posts. */
+  contentNotFound: 'CONTENT_NOT_FOUND',
+  /**
    * `410` from the retired legacy webhook registration: webhook endpoints are managed in the Partner Hub, per
    * application; an application only receives deliveries.
    */
@@ -614,6 +626,14 @@ export const OPERATIONS = {
   simulateSandboxTip: op('simulateSandboxTip', 'POST', `${API_PREFIX}/sandbox/creators/:creatorId/simulate/tip`, ['creatorId'], 'SERVED', { scopes: ['read:messages'], idempotency: 'optional' }),
   simulateSandboxSubscription: op('simulateSandboxSubscription', 'POST', `${API_PREFIX}/sandbox/creators/:creatorId/simulate/subscription`, ['creatorId'], 'SERVED', { scopes: ['read:subscribers'], idempotency: 'optional' }),
   simulateSandboxOrder: op('simulateSandboxOrder', 'POST', `${API_PREFIX}/sandbox/creators/:creatorId/simulate/order`, ['creatorId'], 'SERVED', { scopes: ['read:orders'], idempotency: 'optional' }),
+  simulateSandboxInterest: op('simulateSandboxInterest', 'POST', `${API_PREFIX}/sandbox/creators/:creatorId/simulate/interest`, ['creatorId'], 'SERVED', { scopes: ['read:buyer_interest'], idempotency: 'optional' }),
+
+  // ── Buyer interest and first contact. A buyer who viewed the creator's profile, followed, liked, saved or commented,
+  // named by the application's own pairwise `buyerRef`; a first conversation with a recently interested buyer. The open
+  // takes no Idempotency-Key (repeating it returns the same conversation), so it is attempted once.
+  listBuyerInterest: op('listBuyerInterest', 'GET', `${ACC}/buyer-interest`, ['creatorId'], 'SERVED', { scopes: ['read:buyer_interest'] }),
+  getBuyerInterest: op('getBuyerInterest', 'GET', `${ACC}/buyers/:buyerRef/interest`, ['creatorId', 'buyerRef'], 'SERVED', { scopes: ['read:buyer_interest'] }),
+  openBuyerConversation: op('openBuyerConversation', 'POST', `${ACC}/buyers/:buyerRef/conversation`, ['creatorId', 'buyerRef'], 'SERVED', { scopes: ['read:buyer_interest', 'write:messages'] }),
 } as const;
 
 export type OperationName = keyof typeof OPERATIONS;
@@ -693,6 +713,9 @@ export const APPLICATION_SCOPES = [
   'read:notes',
   'write:notes',
   'read:buyer_context',
+  // Which buyers showed interest in the creator (the `buyer.interest` event, the buyer-interest reads, first contact).
+  // Never part of a default consent: the creator grants it explicitly.
+  'read:buyer_interest',
   'read:receipts',
   'read:content',
   'write:content',
@@ -842,8 +865,43 @@ export const EVENT_TYPES = [
   // One of the application's webhook endpoints is unreachable (WARNING 6 h, CRITICAL 24 h, DISABLED 72 h) or back
   // (RECOVERED). Only the application that owns the endpoint receives it.
   'webhook.endpoint_unreachable',
+  // A buyer showed interest in the creator (`read:buyer_interest`): `data.signal` says how. Its `occurredAt` and
+  // `publishedAt` are rounded down to the start of the UTC hour.
+  'buyer.interest',
 ] as const;
 export type PartnerEventType = (typeof EVENT_TYPES)[number];
+
+/**
+ * What a buyer did to show interest in the creator — `data.signal` of `buyer.interest`, the keys of a buyer-interest
+ * summary's `signals`, the `signal` filter of `listBuyerInterest` and the body of `simulateSandboxInterest`:
+ *   · `profile_viewed` — opened the creator's profile while signed in (at most once per buyer, creator and UTC day);
+ *   · `followed`, `unfollowed` — started or stopped following the creator;
+ *   · `content_liked` — liked one of the creator's posts; `comment_liked` — liked a comment under one of them or on
+ *     the creator's profile;
+ *   · `content_saved` — saved one of the creator's posts; `creator_saved` — saved the creator (reserved: nothing
+ *     produces it yet, but the sandbox can simulate it);
+ *   · `commented` — wrote a comment on one of the creator's posts or on the creator's profile.
+ * Taking a like or a save back produces nothing. New signals can be added within v1: ignore a value you do not know.
+ */
+export const BUYER_INTEREST_SIGNALS = [
+  'profile_viewed',
+  'followed',
+  'unfollowed',
+  'content_liked',
+  'comment_liked',
+  'content_saved',
+  'creator_saved',
+  'commented',
+] as const;
+export type BuyerInterestSignal = (typeof BUYER_INTEREST_SIGNALS)[number];
+
+/**
+ * Why a buyer may not be contacted first — `contact.reason` of a buyer-interest summary, and `details.reason` of 409
+ * `BUYER_NOT_CONTACTABLE` from `openBuyerConversation` (`buyerContactRefusalOf(error)`). The buyer's own choices are
+ * checked first, then the first-contact window (14 days by default).
+ */
+export const BUYER_CONTACT_REFUSALS = ['NO_RECENT_INTEREST', 'ACTIVITY_SHARING_OFF', 'BLOCKED', 'MUTED', 'PROMOTIONAL_OPT_OUT'] as const;
+export type BuyerContactRefusal = (typeof BUYER_CONTACT_REFUSALS)[number];
 
 /**
  * Envelope v1 field names — the same envelope on realtime, the durable feed and webhooks. `cursor` is the feed position

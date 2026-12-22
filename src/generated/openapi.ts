@@ -764,6 +764,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/partner/v1/accounts/{creatorId}/buyer-interest": {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Creator-Id"?: components["parameters"]["CreatorIdHeader"];
+            };
+            path: {
+                creatorId: components["parameters"]["CreatorIdPath"];
+            };
+            cookie?: never;
+        };
+        get: operations["listBuyerInterest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/accounts/{creatorId}/buyers/{buyerRef}/conversation": {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Creator-Id"?: components["parameters"]["CreatorIdHeader"];
+            };
+            path: {
+                buyerRef: components["parameters"]["BuyerRefPath"];
+                creatorId: components["parameters"]["CreatorIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["openBuyerConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/accounts/{creatorId}/buyers/{buyerRef}/interest": {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Creator-Id"?: components["parameters"]["CreatorIdHeader"];
+            };
+            path: {
+                buyerRef: components["parameters"]["BuyerRefPath"];
+                creatorId: components["parameters"]["CreatorIdPath"];
+            };
+            cookie?: never;
+        };
+        get: operations["getBuyerInterest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/partner/v1/accounts/{creatorId}/comments/{commentId}": {
         parameters: {
             query?: never;
@@ -3987,6 +4049,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/partner/v1/sandbox/creators/{creatorId}/simulate/interest": {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Creator-Id"?: components["parameters"]["CreatorIdHeader"];
+            };
+            path: {
+                creatorId: components["parameters"]["CreatorIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["simulateSandboxInterest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/partner/v1/sandbox/creators/{creatorId}/simulate/message": {
         parameters: {
             query?: never;
@@ -4375,7 +4457,7 @@ export interface components {
             windowSeconds: number;
         };
         /** @enum {string} */
-        ApplicationScope: "read:profile" | "write:profile" | "read:messages" | "write:messages" | "read:subscribers" | "write:subscribers" | "read:content" | "write:content" | "read:analytics" | "read:mass_messages" | "write:mass_messages" | "read:ice_breaker" | "write:ice_breaker" | "write:paid_messages" | "read:ai" | "write:ai" | "write:ai:voice" | "read:automations" | "write:automations" | "write:automations:enable" | "read:revenue" | "write:messages:automated" | "read:media" | "read:buyer_context" | "read:receipts" | "read:marketplace" | "write:marketplace" | "money:marketplace" | "read:orders" | "write:orders" | "write:orders:fulfilment" | "write:messages:operator" | "write:media" | "delete:media" | "money:media" | "write:messages:view_once" | "write:blocks" | "write:reports" | "read:notes" | "write:notes" | "read:subscribers:spend" | "read:presence" | "read:links" | "write:links" | "write:goals" | "delete:content" | "money:subscription" | "money:storefront" | "delete:storefront_link" | "delete:comments";
+        ApplicationScope: "read:profile" | "write:profile" | "read:messages" | "write:messages" | "read:subscribers" | "write:subscribers" | "read:content" | "write:content" | "read:analytics" | "read:mass_messages" | "write:mass_messages" | "read:ice_breaker" | "write:ice_breaker" | "write:paid_messages" | "read:ai" | "write:ai" | "write:ai:voice" | "read:automations" | "write:automations" | "write:automations:enable" | "read:revenue" | "write:messages:automated" | "read:media" | "read:buyer_context" | "read:receipts" | "read:marketplace" | "write:marketplace" | "money:marketplace" | "read:orders" | "write:orders" | "write:orders:fulfilment" | "write:messages:operator" | "write:media" | "delete:media" | "money:media" | "write:messages:view_once" | "write:blocks" | "write:reports" | "read:notes" | "write:notes" | "read:subscribers:spend" | "read:presence" | "read:links" | "write:links" | "write:goals" | "delete:content" | "money:subscription" | "money:storefront" | "delete:storefront_link" | "delete:comments" | "read:buyer_interest";
         /** @enum {string} */
         ApplicationStatus: "PENDING_REVIEW" | "ACTIVE" | "DISABLED" | "REVOKED";
         ApplicationTokenResponse: {
@@ -4447,11 +4529,62 @@ export interface components {
                 status: number;
             }[];
         };
+        /** @enum {string} */
+        BuyerContactRefusal: "NO_RECENT_INTEREST" | "ACTIVITY_SHARING_OFF" | "BLOCKED" | "MUTED" | "PROMOTIONAL_OPT_OUT";
         BuyerContext: {
             buyerRef: string | null;
             isSubscriber: boolean;
             label: string;
             tier: components["schemas"]["SpendTier"];
+        };
+        BuyerConversationOpened: {
+            coldContact: boolean;
+            conversationId: string;
+            opened: boolean;
+        };
+        BuyerInterestContact: {
+            eligible: boolean;
+            reason: components["schemas"]["BuyerContactRefusal"] | null;
+        };
+        BuyerInterestDay: {
+            count: number;
+            /** Format: date */
+            day: string;
+            /** Format: date-time */
+            lastAt: string;
+            signal: components["schemas"]["BuyerInterestSignal"];
+        };
+        BuyerInterestDetail: {
+            days: components["schemas"]["BuyerInterestDay"][];
+            interest: components["schemas"]["BuyerInterestSummary"];
+        };
+        BuyerInterestPage: {
+            items: components["schemas"]["BuyerInterestSummary"][];
+            nextCursor: string | null;
+        };
+        /** @enum {string} */
+        BuyerInterestSignal: "profile_viewed" | "followed" | "unfollowed" | "content_liked" | "comment_liked" | "content_saved" | "creator_saved" | "commented";
+        BuyerInterestSignalCount: {
+            count: number;
+            /** Format: date-time */
+            lastAt: string;
+        };
+        BuyerInterestSummary: {
+            buyerRef: string | null;
+            contact: components["schemas"]["BuyerInterestContact"];
+            conversationId: string | null;
+            fanRef: string | null;
+            /** Format: date-time */
+            firstSeenAt: string;
+            isFollower: boolean;
+            isSubscriber: boolean;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** @constant */
+            sandbox?: true;
+            signals: {
+                [key: string]: components["schemas"]["BuyerInterestSignalCount"];
+            };
         };
         Capabilities: {
             /** @constant */
@@ -5078,7 +5211,7 @@ export interface components {
             type: components["schemas"]["IntegrationEventType"];
         };
         /** @enum {string} */
-        IntegrationEventType: "conversation.created" | "message.received" | "message.sent" | "message.read" | "message.delivered" | "ppv.purchased" | "ppv.refunded" | "subscriber.started" | "subscriber.renewed" | "subscriber.ended" | "tip.received" | "order.paid" | "order.delivered" | "order.accepted" | "order.claim_opened" | "order.claim_answered" | "order.claim_resolved" | "order.refund_requested" | "order.refund_request_declined" | "order.refunded" | "marketplace.request.changed" | "marketplace.match.changed" | "marketplace.proposal.changed" | "marketplace.deal.accepted" | "content.published" | "content.retracted" | "content.removed" | "content.review_decided" | "comment.created" | "comment.deleted" | "media.quarantined" | "media.released" | "media.bytes_lost" | "mass_message.delivered" | "mass_message.failed" | "automation.paused" | "lease.lost" | "lease.acquired" | "handoff.requested" | "handoff.completed" | "automation.resumed" | "grant.changed" | "access.revoked" | "approval.requested" | "approval.decided" | "webhook.endpoint_unreachable";
+        IntegrationEventType: "conversation.created" | "message.received" | "message.sent" | "message.read" | "message.delivered" | "ppv.purchased" | "ppv.refunded" | "subscriber.started" | "subscriber.renewed" | "subscriber.ended" | "tip.received" | "order.paid" | "order.delivered" | "order.accepted" | "order.claim_opened" | "order.claim_answered" | "order.claim_resolved" | "order.refund_requested" | "order.refund_request_declined" | "order.refunded" | "marketplace.request.changed" | "marketplace.match.changed" | "marketplace.proposal.changed" | "marketplace.deal.accepted" | "content.published" | "content.retracted" | "content.removed" | "content.review_decided" | "comment.created" | "comment.deleted" | "media.quarantined" | "media.released" | "media.bytes_lost" | "mass_message.delivered" | "mass_message.failed" | "automation.paused" | "lease.lost" | "lease.acquired" | "handoff.requested" | "handoff.completed" | "automation.resumed" | "grant.changed" | "access.revoked" | "approval.requested" | "approval.decided" | "webhook.endpoint_unreachable" | "buyer.interest";
         LeaseRequest: {
             /** @enum {string} */
             action: "acquire" | "renew" | "release";
@@ -6010,8 +6143,10 @@ export interface components {
             used: string;
         };
         SandboxSimulateRequest: {
+            contentId?: string | null;
             conversationId?: string;
             messageId?: string;
+            signal?: components["schemas"]["BuyerInterestSignal"];
             text?: string;
         };
         SandboxSimulation: {
@@ -6021,7 +6156,7 @@ export interface components {
                 type: string;
             }[];
             /** @enum {string} */
-            kind: "message" | "ppv-unlock" | "tip" | "subscription" | "order";
+            kind: "message" | "ppv-unlock" | "tip" | "subscription" | "order" | "interest";
             messageId: string | null;
             /** @constant */
             sandbox: true;
@@ -6470,6 +6605,7 @@ export interface components {
         AlbumIdPath: string;
         AutomationTriggerPath: components["schemas"]["MessageAutomationTrigger"];
         BulkIdempotencyKey: string;
+        BuyerRefPath: string;
         ClaimRefPath: string;
         CommentIdPath: string;
         CommentReplyIdempotencyKey: string;
@@ -8529,6 +8665,161 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listBuyerInterest: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                signal?: components["schemas"]["BuyerInterestSignal"];
+                since?: string;
+            };
+            header?: {
+                "X-Creator-Id"?: components["parameters"]["CreatorIdHeader"];
+            };
+            path: {
+                creatorId: components["parameters"]["CreatorIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerInterestPage"];
+                };
+            };
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CreatorForbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    openBuyerConversation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Creator-Id"?: components["parameters"]["CreatorIdHeader"];
+            };
+            path: {
+                buyerRef: components["parameters"]["BuyerRefPath"];
+                creatorId: components["parameters"]["CreatorIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerConversationOpened"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getBuyerInterest: {
+        parameters: {
+            query?: {
+                since?: string;
+            };
+            header?: {
+                "X-Creator-Id"?: components["parameters"]["CreatorIdHeader"];
+            };
+            path: {
+                buyerRef: components["parameters"]["BuyerRefPath"];
+                creatorId: components["parameters"]["CreatorIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerInterestDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CreatorForbidden"];
+            404: {
                 headers: {
                     "X-Request-Id": components["headers"]["XRequestId"];
                     [name: string]: unknown;
@@ -19668,6 +19959,82 @@ export interface operations {
                     "application/json": components["schemas"]["Error"] | components["schemas"]["OAuthTokenError"];
                 };
             };
+        };
+    };
+    simulateSandboxInterest: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+                "X-Creator-Id"?: components["parameters"]["CreatorIdHeader"];
+            };
+            path: {
+                creatorId: components["parameters"]["CreatorIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSimulateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSimulation"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxSimulation"];
+                };
+            };
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     simulateSandboxMessage: {
