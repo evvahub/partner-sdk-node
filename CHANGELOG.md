@@ -7,6 +7,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-28
+
+Listings whose images wait for review. Built from OpenAPI 1.6.0 and AsyncAPI 1.6.0 of the EVVA Partner API `v1`. Additive: nothing was removed
+or changed, and 0.2.0 keeps working.
+
+### Added
+
+- `Schemas['MarketplaceListingMediaReview']` and `Schemas['MarketplaceListingReviewedImage']`, and four optional fields of
+  `Schemas['MarketplaceListing']`: `hiddenFromBuyers`, `unavailable`, `pendingReview` and `mediaReview`.
+  They say which images buyers do not see yet, which were not approved and why, and whether buyers see the listing at all.
+
+The API now refuses some calls it used to accept. They reach you like any 409, with the code in the error:
+
+- `MEDIA_IN_REVIEW`: a file that waits for review, now also in a message, a welcome message, an automation and an edit of a mass message.
+  Send it again once it is approved.
+- `UNDER_REVIEW`, `CONTENT_DELETE_HELD` and `MEDIA_DELETE_HELD`: a post, a listing or a file that can't be changed right now. Do not retry
+  automatically.
+
+See [what changed](https://developers.evvahub.com/changelog).
+
 ## [0.2.0] - 2026-12-22
 
 Buyer interest and first contact. Additive: no existing method or type was removed or changed incompatibly. It targets

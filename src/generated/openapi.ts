@@ -5391,15 +5391,29 @@ export interface components {
             coverMediaAssetRef: string | null;
             createdAt: string;
             creatorRef: string;
+            hiddenFromBuyers?: boolean;
             listingRef: string;
+            mediaReview?: components["schemas"]["MarketplaceListingMediaReview"];
+            pendingReview?: {
+                mediaAssetRef: string;
+                reviewId: string;
+                /** @enum {string} */
+                slot: "cover";
+            };
             presentation: components["schemas"]["MarketplaceListingPresentation"];
             publishedAt?: string | null;
             serviceKind: components["schemas"]["MarketplaceServiceKind"];
             /** @enum {string} */
             state: "DRAFT" | "PUBLISHED" | "PAUSED" | "ARCHIVED";
             terms: components["schemas"]["MarketplaceListingTerms"];
+            unavailable?: boolean;
             updatedAt: string;
             version: string;
+        };
+        MarketplaceListingMediaReview: {
+            cover: components["schemas"]["MarketplaceListingReviewedImage"] | null;
+            hiddenFromBuyers: boolean;
+            samples: components["schemas"]["MarketplaceListingReviewedImage"][];
         };
         MarketplaceListingPage: {
             items: components["schemas"]["MarketplaceListing"][];
@@ -5409,6 +5423,13 @@ export interface components {
             buyerInstructions: string | null;
             description: string;
             title: string;
+        };
+        MarketplaceListingReviewedImage: {
+            mediaAssetRef: string;
+            rejectionReason: string | null;
+            reviewId: string;
+            /** @enum {string} */
+            state: "PENDING" | "REJECTED";
         };
         MarketplaceListingTerms: {
             cancellationPolicy: string | null;
@@ -9322,6 +9343,15 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["CreatorForbidden"];
             404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
                 headers: {
                     "X-Request-Id": components["headers"]["XRequestId"];
                     [name: string]: unknown;
